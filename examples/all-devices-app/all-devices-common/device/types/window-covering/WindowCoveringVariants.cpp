@@ -37,6 +37,9 @@ const EndpointComposition::SemanticTag kAwningTag[] = {
 const EndpointComposition::SemanticTag kPergolaTag[] = {
     { .namespaceID = to_underlying(Clusters::Globals::SemanticTagNamespaceId::kNumber), .tag = 5 }
 };
+const EndpointComposition::SemanticTag kRollerShadeTag[] = {
+    { .namespaceID = to_underlying(Clusters::Globals::SemanticTagNamespaceId::kNumber), .tag = 6 }
+};
 
 WindowCovering::Config BlindConfig()
 {
@@ -116,12 +119,30 @@ WindowCovering::Config PergolaConfig()
     return config;
 }
 
+WindowCovering::Config RollerShadeConfig()
+{
+    WindowCovering::Config config{
+        .features       = BitFlags<Clusters::WindowCovering::Feature>(Clusters::WindowCovering::Feature::kLift,
+                                                                Clusters::WindowCovering::Feature::kPositionAwareLift),
+        .type           = Clusters::WindowCovering::Type::kRollerShade,
+        .endProductType = Clusters::WindowCovering::EndProductType::kRollerShade,
+        .tags           = Span<const EndpointComposition::SemanticTag>(kRollerShadeTag),
+    };
+    config.optionalAttributes.Set<Clusters::WindowCovering::Attributes::NumberOfActuationsLift::Id>()
+        .Set<Clusters::WindowCovering::Attributes::CurrentPositionLiftPercentage::Id>()
+        .Set<Clusters::WindowCovering::Attributes::SafetyStatus::Id>();
+    return config;
+}
+
 // Zephyr sizes its device array per creator: keep ALL_DEVICES_ENABLED_DEVICE_COUNT in
 // examples/all-devices-app/zephyr/CMakeLists.txt in sync when adding or removing entries.
 constexpr WindowCoveringVariant kVariants[] = {
-    { "window-covering", &BlindConfig },           { "window-covering-curtain", &CurtainConfig },
-    { "window-covering-shutter", &ShutterConfig }, { "window-covering-awning", &AwningConfig },
+    { "window-covering", &BlindConfig },
+    { "window-covering-curtain", &CurtainConfig },
+    { "window-covering-shutter", &ShutterConfig },
+    { "window-covering-awning", &AwningConfig },
     { "window-covering-pergola", &PergolaConfig },
+    { "window-covering-roller-shade", &RollerShadeConfig },
 };
 
 } // namespace

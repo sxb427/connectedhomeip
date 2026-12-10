@@ -18,8 +18,16 @@
 
 #pragma once
 
+#include <app_config/enabled_devices.h>
 #include <lib/core/CHIPError.h>
 #include <string>
+
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+namespace chip::app {
+class SimulatedWindowCovering;
+}
+chip::app::SimulatedWindowCovering * GetActiveWindowCovering();
+#endif
 
 CHIP_ERROR SetDeviceTypeAndRestart(const std::string & deviceType);
 

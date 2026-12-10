@@ -61,6 +61,8 @@ void LogHaltedPosition(const char * axis, DataModel::Nullable<Percent100ths> pos
 SimulatedWindowCovering::SimulatedWindowCovering(const WindowCovering::Context & context, const Context & simulatedContext,
                                                  const WindowCovering::Config & config) :
     WindowCovering(context, Delegates{ .windowCovering = *this, .identify = *this }, config),
+    mHasActuationsLift(config.optionalAttributes.IsSet(Attributes::NumberOfActuationsLift::Id)),
+    mHasActuationsTilt(config.optionalAttributes.IsSet(Attributes::NumberOfActuationsTilt::Id)),
     mGroupDataProvider(simulatedContext.groupDataProvider)
 {}
 
@@ -144,27 +146,35 @@ CHIP_ERROR SimulatedWindowCovering::HandleMovement(Clusters::WindowCovering::Win
 
     if (type == Clusters::WindowCovering::WindowCoveringType::Lift)
     {
-        auto target  = cluster.GetTargetPositionLiftPercent100ths();
-        auto current = cluster.GetCurrentPositionLiftPercent100ths();
-        if (!target.IsNull() && !current.IsNull() && target != current)
+        auto target     = cluster.GetTargetPositionLiftPercent100ths();
+        auto current    = cluster.GetCurrentPositionLiftPercent100ths();
+        bool shouldMove = !target.IsNull() && !current.IsNull() && target != current;
+        if (shouldMove && !movement->movingLift && mHasActuationsLift)
         {
-            movement->movingLift = true;
+            cluster.SetNumberOfActuationsLift(static_cast<uint16_t>(cluster.GetNumberOfActuationsLift() + 1));
         }
+        movement->movingLift = shouldMove;
     }
     else if (type == Clusters::WindowCovering::WindowCoveringType::Tilt)
     {
-        auto target  = cluster.GetTargetPositionTiltPercent100ths();
-        auto current = cluster.GetCurrentPositionTiltPercent100ths();
-        if (!target.IsNull() && !current.IsNull() && target != current)
+        auto target     = cluster.GetTargetPositionTiltPercent100ths();
+        auto current    = cluster.GetCurrentPositionTiltPercent100ths();
+        bool shouldMove = !target.IsNull() && !current.IsNull() && target != current;
+        if (shouldMove && !movement->movingTilt && mHasActuationsTilt)
         {
-            movement->movingTilt = true;
+            cluster.SetNumberOfActuationsTilt(static_cast<uint16_t>(cluster.GetNumberOfActuationsTilt() + 1));
         }
+        movement->movingTilt = shouldMove;
     }
 
     if (movement->movingLift || movement->movingTilt)
     {
         mContext.timerDelegate.CancelTimer(this);
         ReturnErrorOnFailure(mContext.timerDelegate.StartTimer(this, kTransitionInterval));
+    }
+    else
+    {
+        mContext.timerDelegate.CancelTimer(this);
     }
 
     return CHIP_NO_ERROR;
@@ -225,7 +235,83 @@ void SimulatedWindowCovering::OnTargetPositionTiltChanged(DataModel::Nullable<Pe
 
 void SimulatedWindowCovering::OnSafetyStatusChanged(chip::BitMask<SafetyStatus> newSafetyStatus)
 {
-    ChipLogProgress(DeviceLayer, "WindowCovering: OnSafetyStatusChanged -> 0x%02X", newSafetyStatus.Raw());
+    ChipLogProgress(DeviceLayer, "WindowCovering: OnSafetyStatusChanged -> 0x%04X", static_cast<unsigned>(newSafetyStatus.Raw()));
+    if (newSafetyStatus.Raw() != 0)
+    {
+        if (auto * movement = std::get_if<MovementState>(&mState); movement != nullptr && (movement->movingLift || movement->movingTilt))
+        {
+            ChipLogProgress(DeviceLayer, "WindowCovering: Safety fault 0x%04X active, halting motion",
+                            static_cast<unsigned>(newSafetyStatus.Raw()));
+            LogErrorOnFailure(Stop());
+        }
+    }
+}
+
+CHIP_ERROR SimulatedWindowCovering::Open()
+{
+    auto & cluster = WindowCoveringCluster();
+    VerifyOrReturnError(cluster.GetMotionLockStatus() == Protocols::InteractionModel::Status::Success, CHIP_ERROR_INCORRECT_STATE);
+    SetTargetPositions(DataModel::Nullable<Percent100ths>(kWcPercent100thsMinOpen));
+    if (cluster.GetFeatureMap().Has(Feature::kLift))
+    {
+        ReturnErrorOnFailure(HandleMovement(WindowCoveringType::Lift));
+    }
+    if (cluster.GetFeatureMap().Has(Feature::kTilt))
+    {
+        ReturnErrorOnFailure(HandleMovement(WindowCoveringType::Tilt));
+    }
+    return CHIP_NO_ERROR;
+}
+
+CHIP_ERROR SimulatedWindowCovering::Close()
+{
+    auto & cluster = WindowCoveringCluster();
+    VerifyOrReturnError(cluster.GetMotionLockStatus() == Protocols::InteractionModel::Status::Success, CHIP_ERROR_INCORRECT_STATE);
+    SetTargetPositions(DataModel::Nullable<Percent100ths>(kWcPercent100thsMaxClosed));
+    if (cluster.GetFeatureMap().Has(Feature::kLift))
+    {
+        ReturnErrorOnFailure(HandleMovement(WindowCoveringType::Lift));
+    }
+    if (cluster.GetFeatureMap().Has(Feature::kTilt))
+    {
+        ReturnErrorOnFailure(HandleMovement(WindowCoveringType::Tilt));
+    }
+    return CHIP_NO_ERROR;
+}
+
+CHIP_ERROR SimulatedWindowCovering::Stop()
+{
+    ReturnErrorOnFailure(HandleStopMotion());
+    auto & cluster = WindowCoveringCluster();
+    if (cluster.GetFeatureMap().Has(Feature::kPositionAwareLift))
+    {
+        cluster.SetTargetPositionLiftPercent100ths(cluster.GetCurrentPositionLiftPercent100ths());
+    }
+    if (cluster.GetFeatureMap().Has(Feature::kPositionAwareTilt))
+    {
+        cluster.SetTargetPositionTiltPercent100ths(cluster.GetCurrentPositionTiltPercent100ths());
+    }
+    return CHIP_NO_ERROR;
+}
+
+CHIP_ERROR SimulatedWindowCovering::MoveLiftTo(Percent100ths target)
+{
+    auto & cluster = WindowCoveringCluster();
+    VerifyOrReturnError(cluster.GetFeatureMap().HasAll(Feature::kLift, Feature::kPositionAwareLift), CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE);
+    VerifyOrReturnError(target <= kWcPercent100thsMaxClosed, CHIP_ERROR_INVALID_ARGUMENT);
+    VerifyOrReturnError(cluster.GetMotionLockStatus() == Protocols::InteractionModel::Status::Success, CHIP_ERROR_INCORRECT_STATE);
+    cluster.SetTargetPositionLiftPercent100ths(DataModel::Nullable<Percent100ths>(target));
+    return HandleMovement(WindowCoveringType::Lift);
+}
+
+CHIP_ERROR SimulatedWindowCovering::MoveTiltTo(Percent100ths target)
+{
+    auto & cluster = WindowCoveringCluster();
+    VerifyOrReturnError(cluster.GetFeatureMap().HasAll(Feature::kTilt, Feature::kPositionAwareTilt), CHIP_ERROR_UNSUPPORTED_CHIP_FEATURE);
+    VerifyOrReturnError(target <= kWcPercent100thsMaxClosed, CHIP_ERROR_INVALID_ARGUMENT);
+    VerifyOrReturnError(cluster.GetMotionLockStatus() == Protocols::InteractionModel::Status::Success, CHIP_ERROR_INCORRECT_STATE);
+    cluster.SetTargetPositionTiltPercent100ths(DataModel::Nullable<Percent100ths>(target));
+    return HandleMovement(WindowCoveringType::Tilt);
 }
 
 void SimulatedWindowCovering::OnConfigStatusChanged(chip::BitMask<ConfigStatus> newConfigStatus)

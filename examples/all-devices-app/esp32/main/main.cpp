@@ -157,6 +157,9 @@ BindingHandler gBindingHandler;
 chip::app::CodeDrivenDataModelProvider * gDataModelProvider = nullptr;
 std::unique_ptr<RootNode> gRootNode;
 std::vector<std::unique_ptr<DeviceInterface>> gConstructedDevices;
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+SimulatedWindowCovering * gActiveWindowCovering = nullptr;
+#endif
 DefaultTimerDelegate gTimerDelegate;
 
 void DeInitBLEIfCommissioned()
@@ -327,6 +330,9 @@ chip::app::DataModel::Provider * PopulateCodeDrivenDataModelProvider(PersistentS
     });
 
     auto & deviceFactory = AppDeviceFactory::GetInstance();
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+    gActiveWindowCovering = nullptr;
+#endif
     gConstructedDevices.clear();
 
     DynamicEndpointIdAllocator endpointIdAllocator;
@@ -523,6 +529,22 @@ void InitServer(intptr_t context)
     });
 #endif
 
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+    for (const auto & variant : WindowCoveringVariants())
+    {
+        AppDeviceFactory::GetInstance().RegisterCreator(variant.name, [makeConfig = variant.makeConfig]() {
+            auto entry = AppDeviceFactory::MakeDevice<SimulatedWindowCovering>(
+                WindowCovering::Context{ .timerDelegate = gTimerDelegate },
+                SimulatedWindowCovering::Context{ .groupDataProvider = gGroupDataProvider }, makeConfig());
+            if (gActiveWindowCovering == nullptr)
+            {
+                gActiveWindowCovering = static_cast<SimulatedWindowCovering *>(entry.device.get());
+            }
+            return entry;
+        });
+    }
+#endif
+
     RegisterDeviceFactoryOverrides(gTimerDelegate, initParams.persistentStorageDelegate);
 
     initParams.groupDataProvider = &gGroupDataProvider;
@@ -596,6 +618,13 @@ std::string GetActiveDeviceType()
     std::lock_guard<std::mutex> guard(gDeviceTypeMutex);
     return gDeviceType;
 }
+
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+chip::app::SimulatedWindowCovering * GetActiveWindowCovering()
+{
+    return gActiveWindowCovering;
+}
+#endif
 
 CHIP_ERROR SetDeviceTypeAndRestart(const std::string & deviceType)
 {

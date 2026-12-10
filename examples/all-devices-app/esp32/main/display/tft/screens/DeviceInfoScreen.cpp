@@ -30,6 +30,10 @@
 #include <setup_payload/OnboardingCodesUtil.h>
 #include <setup_payload/QRCodeSetupPayloadGenerator.h>
 
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+#include <device/types/window-covering/impl/SimulatedWindowCovering.h>
+#endif
+
 namespace {
 
 void PushQRCodeScreenHelper()
@@ -80,6 +84,21 @@ DeviceInfoListModel::DeviceInfoListModel()
 #endif // CONFIG_LWIP_IPV4
 
     mItems.push_back({ "Dev: " + GetActiveDeviceType(), nullptr });
+
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+    if (auto * dev = GetActiveWindowCovering())
+    {
+        auto & c  = dev->WindowCoveringCluster();
+        auto curL = c.GetCurrentPositionLiftPercent100ths();
+        std::string posLine = "Lift: " + (curL.IsNull() ? std::string("--") : std::to_string(curL.Value() / 100) + "%");
+        if (c.GetFeatureMap().Has(chip::app::Clusters::WindowCovering::Feature::kPositionAwareTilt))
+        {
+            auto curT = c.GetCurrentPositionTiltPercent100ths();
+            posLine += " Tilt: " + (curT.IsNull() ? std::string("--") : std::to_string(curT.Value() / 100) + "%");
+        }
+        mItems.push_back({ std::move(posLine), nullptr });
+    }
+#endif
 
     unsigned int freeHeapKb = heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL) / 1024;
     mItems.push_back({ "RAM: " + std::to_string(freeHeapKb) + " KB free", nullptr });

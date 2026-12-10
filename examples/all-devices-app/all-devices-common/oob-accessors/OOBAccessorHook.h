@@ -44,6 +44,7 @@
 #include <device/types/soil-sensor/OOBAccessors.h>
 #include <device/types/water-valve/OOBAccessors.h>
 #include <device/types/window-covering-controller/OOBAccessors.h>
+#include <device/types/window-covering/OOBAccessors.h>
 #include <oob-accessors/OOBAccessorRegistry.h>
 
 namespace chip::app {

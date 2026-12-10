@@ -758,6 +758,9 @@ TEST_F(TestWindowCoveringCluster, PersistenceRoundTrip)
         EXPECT_EQ(cluster.GetNumberOfActuationsTilt(), 9u);
         ASSERT_FALSE(cluster.GetCurrentPositionLiftPercent100ths().IsNull());
         EXPECT_EQ(cluster.GetCurrentPositionLiftPercent100ths().Value(), 2500);
+        ASSERT_FALSE(cluster.GetTargetPositionLiftPercent100ths().IsNull());
+        EXPECT_EQ(cluster.GetTargetPositionLiftPercent100ths().Value(), 2500);
+        EXPECT_EQ(cluster.GetOperationalStatus().Raw(), 0u);
 
         EXPECT_EQ(cluster.GetType(), Type::kUnknown); // not persisted -> resets to Config's default
 

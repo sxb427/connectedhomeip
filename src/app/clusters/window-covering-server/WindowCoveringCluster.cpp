@@ -121,6 +121,20 @@ CHIP_ERROR WindowCoveringCluster::Startup(ServerClusterContext & context)
         ConcreteAttributePath(mPath.mEndpointId, WindowCovering::Id, Attributes::CurrentPositionTiltPercent100ths::Id),
         mCurrentPositionTiltPercent100ths, mCurrentPositionTiltPercent100ths);
 
+    // When a position-aware covering starts up with a known current position and no explicit target,
+    // align TargetPosition with CurrentPosition so an idle calibrated device starts settled
+    // (Current == Target, OperationalStatus == Stall).
+    if (mFeatureMap.Has(Feature::kPositionAwareLift) && mTargetPositionLiftPercent100ths.IsNull() &&
+        !mCurrentPositionLiftPercent100ths.IsNull())
+    {
+        mTargetPositionLiftPercent100ths = mCurrentPositionLiftPercent100ths;
+    }
+    if (mFeatureMap.Has(Feature::kPositionAwareTilt) && mTargetPositionTiltPercent100ths.IsNull() &&
+        !mCurrentPositionTiltPercent100ths.IsNull())
+    {
+        mTargetPositionTiltPercent100ths = mCurrentPositionTiltPercent100ths;
+    }
+
     uint8_t rawMode = mMode.Raw();
     attributePersistence.LoadNativeEndianValue(ConcreteAttributePath(mPath.mEndpointId, WindowCovering::Id, Attributes::Mode::Id),
                                                rawMode, rawMode);

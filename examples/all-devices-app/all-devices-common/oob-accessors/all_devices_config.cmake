@@ -69,5 +69,7 @@ if(ALL_DEVICES_APP_ENABLE_OOB_ACCESSORS)
         "${ALL_DEVICES_COMMON_DIR}/device/types/water-valve/OOBAccessors.cpp"
         "${ALL_DEVICES_COMMON_DIR}/device/types/water-valve/WaterValveAccessor.cpp"
         "${ALL_DEVICES_COMMON_DIR}/device/types/window-covering-controller/OOBAccessors.cpp"
+        "${ALL_DEVICES_COMMON_DIR}/device/types/window-covering/OOBAccessors.cpp"
+        "${ALL_DEVICES_COMMON_DIR}/device/types/window-covering/WindowCoveringAccessor.cpp"
     )
 endif()

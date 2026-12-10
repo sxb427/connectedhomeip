@@ -28,6 +28,7 @@ if (chip_build_tests) {
       "TestProximityRangerAccessor.cpp",
       "TestSoilSensorAccessor.cpp",
       "TestWaterValveAccessor.cpp",
+      "TestWindowCoveringAccessor.cpp",
     ]
 
     cflags = [ "-Wconversion" ]
@@ -38,6 +39,7 @@ if (chip_build_tests) {
       "${chip_root}/examples/all-devices-app/all-devices-common/device/types/proximity-ranger:logging",
       "${chip_root}/examples/all-devices-app/all-devices-common/device/types/soil-sensor:increasing",
       "${chip_root}/examples/all-devices-app/all-devices-common/device/types/water-valve:logging",
+      "${chip_root}/examples/all-devices-app/all-devices-common/device/types/window-covering:simulated",
       "${chip_root}/examples/all-devices-app/all-devices-common/oob-accessors",
       "${chip_root}/examples/all-devices-app/all-devices-common/oob-accessors/clusters:ambient-context",
       "${chip_root}/examples/all-devices-app/all-devices-common/oob-accessors/clusters:basic-information",

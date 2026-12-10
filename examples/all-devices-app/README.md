@@ -161,6 +161,7 @@ The application supports the following device types (specified via the
 -   `window-covering-controller`
 -   `window-covering-curtain`
 -   `window-covering-pergola`
+-   `window-covering-roller-shade`
 -   `window-covering-shutter`
 -   `window-covering-simulated`
 

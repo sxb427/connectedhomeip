@@ -19,6 +19,7 @@
 #include "DeviceDisplay.h"
 #include "DeviceInfoScreen.h"
 #include "DeviceSelectionScreen.h"
+#include "DeviceTypeSelection.h"
 #include "Display.h"
 #include "ListScreen.h"
 #include "QRCodeScreen.h"
@@ -31,12 +32,81 @@
 #include <app/server/Server.h>
 #include <platform/PlatformManager.h>
 
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+#include <device/types/window-covering/impl/SimulatedWindowCovering.h>
+#endif
+
 static const char TAG[] = "DeviceDisplay";
 
 #if CONFIG_DEVICE_TYPE_M5STACK
 #include "Button.h"
 Button gButtons[BUTTON_NUMBER] = { Button(BUTTON_1_GPIO_NUM, 1), Button(BUTTON_2_GPIO_NUM, 2), Button(BUTTON_3_GPIO_NUM, 3) };
 #endif // CONFIG_DEVICE_TYPE_M5STACK
+
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+void PushBlindControlScreen()
+{
+    auto * model = chip::Platform::New<SimpleListModel>();
+    if (model == nullptr)
+    {
+        return;
+    }
+    model->Title("Blind Control")
+        ->Item("< Back", []() { ScreenManager::PopScreen(); })
+        ->Item("Open (0%)",
+               []() {
+                   LogErrorOnFailure(chip::DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) {
+                       if (auto * dev = GetActiveWindowCovering())
+                       {
+                           LogErrorOnFailure(dev->Open());
+                       }
+                   }));
+               })
+        ->Item("Lift 50%",
+               []() {
+                   LogErrorOnFailure(chip::DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) {
+                       if (auto * dev = GetActiveWindowCovering())
+                       {
+                           LogErrorOnFailure(dev->MoveLiftTo(5000));
+                       }
+                   }));
+               })
+        ->Item("Close (100%)",
+               []() {
+                   LogErrorOnFailure(chip::DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) {
+                       if (auto * dev = GetActiveWindowCovering())
+                       {
+                           LogErrorOnFailure(dev->Close());
+                       }
+                   }));
+               })
+        ->Item("Stop Motion",
+               []() {
+                   LogErrorOnFailure(chip::DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) {
+                       if (auto * dev = GetActiveWindowCovering())
+                       {
+                           LogErrorOnFailure(dev->Stop());
+                       }
+                   }));
+               })
+        ->Item("Tilt 50%", []() {
+            LogErrorOnFailure(chip::DeviceLayer::PlatformMgr().ScheduleWork([](intptr_t) {
+                if (auto * dev = GetActiveWindowCovering())
+                {
+                    LogErrorOnFailure(dev->MoveTiltTo(5000));
+                }
+            }));
+        });
+
+    auto * screen = chip::Platform::New<ListScreen>(model);
+    if (screen == nullptr)
+    {
+        chip::Platform::Delete(model);
+        return;
+    }
+    ScreenManager::PushScreen(screen);
+}
+#endif // ALL_DEVICES_ENABLE_WINDOW_COVERING
 
 void PushFactoryResetScreen()
 {
@@ -115,8 +185,11 @@ void InitDeviceDisplay()
     if (rootModel != nullptr)
     {
         rootModel->Title("All Devices")
-            ->Item("Status & Info", []() { PushStatusOrQRCodeScreen(); })
-            ->Item("Select Device", []() { PushDeviceSelectionScreen(); })
+            ->Item("Status & Info", []() { PushStatusOrQRCodeScreen(); });
+#if ALL_DEVICES_ENABLE_WINDOW_COVERING
+        rootModel->Item("Blind Control", []() { PushBlindControlScreen(); });
+#endif
+        rootModel->Item("Select Device", []() { PushDeviceSelectionScreen(); })
             ->Item("Factory Reset", []() { PushFactoryResetScreen(); });
 
         auto * rootScreen = chip::Platform::New<ListScreen>(rootModel);

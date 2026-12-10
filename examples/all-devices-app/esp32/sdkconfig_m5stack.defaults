@@ -92,12 +92,7 @@ CONFIG_NEWLIB_NANO_FORMAT=y
 # Proximity Ranging support for BLE post-commissioning
 CONFIG_USE_BLE_ONLY_FOR_COMMISSIONING=n
 
-# Enable SPIRAM / PSRAM support (optional, ignore if not found for Basic/Gray boards)
-CONFIG_SPIRAM=y
-CONFIG_SPIRAM_BOOT_INIT=y
-CONFIG_SPIRAM_IGNORE_NOTFOUND=y
-CONFIG_SPIRAM_USE_MALLOC=y
-CONFIG_SPIRAM_TYPE_AUTO=y
-CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
-CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# Disable SPIRAM on M5Stack Basic/Gray (no PSRAM; enabling CONFIG_SPIRAM on ESP32
+# activates the PSRAM cache workaround which places __memset_aux in flash and
+# panics during esp_flash_init_default_chip -> read_id_core with cache disabled).
+CONFIG_SPIRAM=n

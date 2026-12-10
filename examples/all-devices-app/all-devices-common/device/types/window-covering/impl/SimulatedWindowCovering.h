@@ -63,6 +63,14 @@ public:
     // TimerContext
     void TimerFired() override;
 
+    // Local control entrypoints (e.g. hardware buttons or debug shell) that exercise the same
+    // motion and attribute reporting pipeline as Matter commands.
+    CHIP_ERROR Open();
+    CHIP_ERROR Close();
+    CHIP_ERROR Stop();
+    CHIP_ERROR MoveLiftTo(Percent100ths target);
+    CHIP_ERROR MoveTiltTo(Percent100ths target);
+
 protected:
     // Overridden protected optional cluster registration hooks to preserve encapsulation
     CHIP_ERROR RegisterOptionalClusters(chip::EndpointId endpoint, CodeDrivenDataModelProvider & provider) override;
@@ -88,6 +96,8 @@ private:
     };
     std::variant<MovementState, CalibratingState> mState = MovementState{};
 
+    const bool mHasActuationsLift;
+    const bool mHasActuationsTilt;
     Credentials::GroupDataProvider & mGroupDataProvider;
     LazyRegisteredServerCluster<Clusters::GroupsCluster> mGroupsCluster;
 };
